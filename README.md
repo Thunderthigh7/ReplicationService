@@ -1,10 +1,8 @@
 # ReplicationService
 
-**I want to add a new way to earn coins without touching every screen that shows them.**
+**I can give the same method a path to one number, an entire inventory, or a single item inside it.**
 
-If I just send an event whenever the balance changes, a screen that opens later misses it. I'd also have to fetch the starting balance and keep a copy up to date for every screen to read.
-
-ReplicationService keeps the player's client in sync with the server. I tell each screen which value it needs. One callback handles both the current value and future changes.
+If I only send an event when a player earns coins, a menu opened later misses it. ReplicationService keeps the latest data on the client. Once the player's replica is ready, a watcher reads the value immediately and keeps listening. Opening another menu doesn't require another trip to the server.
 
 ```lua
 local balanceConnection = ReplicationController.WatchLocalPlayerValue(DataPaths.Coins, function(value)
@@ -12,20 +10,26 @@ local balanceConnection = ReplicationController.WatchLocalPlayerValue(DataPaths.
 end)
 ```
 
-### What if I open my inventory after earning coins?
+### What can I watch?
 
-| What happens | What the player sees |
+I can pass any path in the player's replicated data. These are examples of what the first callback receives.
+
+| Path | Value |
 | --- | --- |
-| Join with 150 coins | The HUD shows 150 when the replica is ready |
-| [Buy the Iron Sword](https://github.com/Thunderthigh7/ActionService) for 100 | The HUD shows 50 and the sword changes to Owned |
-| Finish a quest worth 25 | The same label shows 75 |
-| Open an inventory screen that watches coins | It starts at 75, even though it missed the purchase and reward |
+| `"Coins"` | A number like `150` |
+| `"OwnedItems"` | A dictionary like `{IronSword = true}` |
+| `"OwnedItems.IronSword"` | Just `true` for that sword |
+| `"Loadout"` | An array like `{"IronSword", "Shield"}` |
+| `"Loadout.2"` | Just `"Shield"` |
 
-### Why this saves me time
+### What exactly changed?
 
-- **New reward?** I update the balance on the server. Every screen watching it already knows what to do.
-- **New screen?** I add a watcher there. I don't have to edit the shop, quests, or rewards.
-- **Bigger inventory?** After the initial sync, a single coin update can send just the changed path and value. A player with 5,000 items doesn't need their inventory sent again to update one number.
+For an inventory, I often need to know which row to update. I use `WatchLocalPlayerChanges` on the collection. It gives me the initial contents, then reports changes inside it.
+
+- **Dictionary:** If the server sets `OwnedItems.IronSword` directly, I get the changed path and the new value, `true`. I can mark that one item as owned.
+- **Array:** If the server inserts a bow into `Loadout`, I get `TableInsert`, the array path, the bow, and its index. I can add one slot without comparing two inventories.
+
+If the server replaces a whole table, the watcher reports that replacement. The [sword purchase](https://github.com/Thunderthigh7/ActionService) only needs two value watchers. Whether the shop spends coins or a quest awards them, the same balance label stays current.
 
 [See both HUD bindings](Client/HUDController/Core/Methods.lua) · [See the two data paths](Shared/DataPaths.lua)
 
