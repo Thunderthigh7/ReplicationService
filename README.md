@@ -1,57 +1,45 @@
 # ReplicationService
 
-I made ReplicationService so my Roblox games can keep menus, inventories, and hotbars up to date as players earn, spend, and equip items.
+I built ReplicationService so I can keep my game's UI up to date without writing separate networking code for every screen.
 
-**Once the server shares a value with the player, I can use it on any screen without adding more server code.** On the client, I pick a path like `"Coins"` and give the controller a function to call.
+**Once the server shares a value, I pick its path and write one function on the client.** The controller calls that function with the current value as soon as it's available, then calls it again when the value changes.
 
 ```lua
 local ReplicationController = require(game.ReplicatedStorage.Client.Controllers.Framework.ReplicationController.API)
+```
 
+## My player’s data
+
+I use `WatchLocalPlayerValue` for private data like my coin balance. When I [buy a sword](https://github.com/Thunderthigh7/ActionService), the balance updates. If I earn coins while the shop is closed, the shop shows the correct balance when I open it.
+
+```lua
 ReplicationController.WatchLocalPlayerValue("Coins", function(coins)
 	coinsLabel.Text = tostring(coins) .. " coins"
 end)
 ```
 
-If I earn a reward while the shop is closed, the label shows the latest balance when I open it. When I [buy a sword](https://github.com/Thunderthigh7/ActionService), the same function updates the label.
+## Data everyone in the server shares
 
-## Update one item in an inventory
-
-Each item has its own ID. I use that ID to update just the card that changed, even if the player owns hundreds of items.
+I use `WatchGlobalValue` for the current round. When a player joins halfway through a match, their HUD can show the current phase immediately.
 
 ```lua
-ReplicationController.WatchLocalPlayerMap("Inventory", {
-	Initial = displayInventory,
-	Added = showNewItem,
-	Updated = updateCard,
-	Removed = removeCard,
-})
+ReplicationController.WatchGlobalValue({"Round", "Phase"}, function(phase)
+	roundLabel.Text = phase
+end)
 ```
 
-| When | Which of my functions runs? |
-| --- | --- |
-| The inventory first loads | `displayInventory(items)` shows everything the player owns. |
-| The player gets a sword | `showNewItem(item, id)` adds a card with a **New** badge. |
-| The sword levels up | `updateCard(item, id)` updates that card without marking it new again. |
-| The player sells it | `removeCard(item, id)` removes that card. |
+## Another player’s public data
 
-## Keep a hotbar in order
-
-A hotbar is an ordered list, so I need the slot number. **The names on the right are functions I write for my UI.** The controller calls them when the corresponding change arrives.
+I use `WatchPublicPlayerValue` to show a player's level above their character. I pass their user ID and the path to the level the server shares publicly. Their private data stays private.
 
 ```lua
-ReplicationController.WatchLocalPlayerArray("Loadout", {
-	Initial = displayHotbar,
-	Inserted = insertSlot,
-	Removed = removeSlot,
-	Updated = updateSlot,
-	Replaced = displayHotbar,
-})
+ReplicationController.WatchPublicPlayerValue(otherPlayer.UserId, "Level", function(level)
+	levelLabel.Text = "Level " .. tostring(level)
+end)
 ```
 
-If I remove a shield from slot 2, the controller calls `removeSlot("Shield", 2)` once. My UI shifts the remaining slots over. I only redraw the whole hotbar when it first loads or the server replaces the list.
-
-I can leave out any functions I don’t need. For a pickup notification alone, I just use `Added`.
+If I want that same level on a leaderboard, I can watch it there too. The code that awards XP doesn't need to know which screens display the level.
 
 [HUD example](Client/HUDController/Core/Methods.lua) · [Data paths](Shared/DataPaths.lua) · [My portfolio](https://thunderblox.dev/)
 
-*These examples use the client controller from my private framework.*
+*These examples use sample data paths and the client controller from my private framework.*
