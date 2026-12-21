@@ -1,8 +1,8 @@
 # ReplicationService
 
-I made ReplicationService for my Roblox framework to keep things like coin counters, inventories, and hotbars in sync with the server.
+I made ReplicationService so my Roblox games can keep menus, inventories, and hotbars up to date as players earn, spend, and equip items.
 
-**On the client, I require one module, pick a path, and tell it what to do when the data changes.** I can watch a single number, a whole table, or one item inside it.
+**Once the server shares a value with the player, I can use it on any screen without adding more server code.** On the client, I pick a path like `"Coins"` and give the controller a function to call.
 
 ```lua
 local ReplicationController = require(game.ReplicatedStorage.Client.Controllers.Framework.ReplicationController.API)
@@ -12,31 +12,31 @@ ReplicationController.WatchLocalPlayerValue("Coins", function(coins)
 end)
 ```
 
-The label gets the current balance as soon as the data is ready. Whether I [buy a sword](https://github.com/Thunderthigh7/ActionService) or finish a quest, the same listener keeps it updated.
+If I earn a reward while the shop is closed, the label shows the latest balance when I open it. When I [buy a sword](https://github.com/Thunderthigh7/ActionService), the same function updates the label.
 
-## Show new items without flagging everything on login
+## Update one item in an inventory
 
-My inventory is a dictionary keyed by item ID. I want to show everything the player already owns, but only put a **New** badge on items they receive after that.
+Each item has its own ID. I use that ID to update just the card that changed, even if the player owns hundreds of items.
 
 ```lua
 ReplicationController.WatchLocalPlayerMap("Inventory", {
 	Initial = displayInventory,
-
-	Added = function(item, id)
-		createCard(item, id)
-		showNewBadge(id)
-	end,
-
+	Added = showNewItem,
 	Updated = updateCard,
 	Removed = removeCard,
 })
 ```
 
-If I upgrade one sword, `updateCard(item, id)` gets that sword and its ID. I don’t have to compare two inventories or rebuild every card to find the one that changed.
+| When | Which of my functions runs? |
+| --- | --- |
+| The inventory first loads | `displayInventory(items)` shows everything the player owns. |
+| The player gets a sword | `showNewItem(item, id)` adds a card with a **New** badge. |
+| The sword levels up | `updateCard(item, id)` updates that card without marking it new again. |
+| The player sells it | `removeCard(item, id)` removes that card. |
 
 ## Keep a hotbar in order
 
-For an array, I care about where the item goes. My callbacks get the item and its slot number.
+A hotbar is an ordered list, so I need the slot number. **The names on the right are functions I write for my UI.** The controller calls them when the corresponding change arrives.
 
 ```lua
 ReplicationController.WatchLocalPlayerArray("Loadout", {
@@ -48,16 +48,10 @@ ReplicationController.WatchLocalPlayerArray("Loadout", {
 })
 ```
 
-If I remove the shield from slot 2, `removeSlot("Shield", 2)` runs once. My UI can shift the remaining slots over. If the server replaces the entire loadout, `displayHotbar` gets the new list.
+If I remove a shield from slot 2, the controller calls `removeSlot("Shield", 2)` once. My UI shifts the remaining slots over. I only redraw the whole hotbar when it first loads or the server replaces the list.
 
-**Every callback is optional.** If I only want a pickup notification, this is all I need.
-
-```lua
-ReplicationController.WatchLocalPlayerMap("Inventory", {
-	Added = showPickupNotification,
-})
-```
+I can leave out any functions I don’t need. For a pickup notification alone, I just use `Added`.
 
 [HUD example](Client/HUDController/Core/Methods.lua) · [Data paths](Shared/DataPaths.lua) · [My portfolio](https://thunderblox.dev/)
 
-*These examples show how I use my private framework. The display functions belong to the game.*
+*These examples use the client controller from my private framework.*
