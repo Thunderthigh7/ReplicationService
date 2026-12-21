@@ -15,20 +15,20 @@ end)
 
 If I open the shop with 150 coins, the label shows 150 as soon as the data is ready. If I [buy a sword](https://github.com/Thunderthigh7/ActionService) for 100, it shows 50. If a quest gives me 25, it shows 75. **That’s all the code the label needs.**
 
-## Watch changes inside a table
+## Watch one slot inside a table
 
 ```lua
--- Show which item was added to the loadout and where.
-ReplicationController.WatchLocalPlayerChanges("Loadout", function(change)
-    if change.action == "TableInsert" then
-        print(change.value, change.previousValueOrIndex)
-    end
+-- Keep the second slot up to date.
+ReplicationController.WatchLocalPlayerValue("Loadout.2", function(item)
+    slotLabel.Text = item or "Empty"
 end)
 ```
 
-If the server inserts `"IronSword"` into slot 2, this prints `IronSword 2`. I can update that slot without comparing the old and new loadouts.
+If I remove the first item, the third item shifts into slot 2. The label updates automatically. I don’t have to figure out what moved or check whether an item was added or removed.
 
-For a dictionary, I use the same method and check for `Set` instead. If I watch `"OwnedItems"` and the server sets `"OwnedItems.IronSword"` to `true`, the callback gets the changed path in `change.changedPath` and the new value in `change.value`.
+For a dictionary, I can use the same method with `"OwnedItems.IronSword"` to watch just that sword’s ownership.
+
+If I need to know **what changed anywhere in the loadout**, I use `WatchLocalPlayerChanges` on `"Loadout"`. An insertion tells me which item was added and at what index.
 
 Without these watchers, I’d have to get the starting data, handle updates, and make sure a menu opened later didn’t miss anything. Now I can add a new reward without writing any UI code.
 
