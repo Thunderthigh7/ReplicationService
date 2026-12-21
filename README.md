@@ -1,40 +1,37 @@
 # ReplicationService
 
-**I can give the same method a path to one number, an entire inventory, or a single item inside it.**
+ReplicationService is part of my Roblox framework. I use it to keep things like coin counters, inventories, and shop menus up to date as the server changes a player’s data.
 
-If I only send an event when a player earns coins, a menu opened later misses it. ReplicationService keeps the latest data on the client. Once the player's replica is ready, a watcher reads the value immediately and keeps listening. Opening another menu doesn't require another trip to the server.
+**I give the client one path to watch and one function to run when it changes.** The path can point to anything in the player’s replicated data, from a single number to an array, a dictionary, or one item inside it.
+
+## Watch a value
 
 ```lua
-local balanceConnection = ReplicationController.WatchLocalPlayerValue(DataPaths.Coins, function(value)
-	coins.Text = tostring(value) .. " coins"
+-- Show the current balance and keep it updated.
+ReplicationController.WatchLocalPlayerValue("Coins", function(coins)
+    coinsLabel.Text = tostring(coins) .. " coins"
 end)
 ```
 
-### What can I watch?
+If I open the shop with 150 coins, the label shows 150 as soon as the data is ready. If I [buy a sword](https://github.com/Thunderthigh7/ActionService) for 100, it shows 50. If a quest gives me 25, it shows 75. **That’s all the code the label needs.**
 
-I can pass any path in the player's replicated data. These are examples of what the first callback receives.
+## Watch changes inside a table
 
-| Path | Value |
-| --- | --- |
-| `"Coins"` | A number like `150` |
-| `"OwnedItems"` | A dictionary like `{IronSword = true}` |
-| `"OwnedItems.IronSword"` | Just `true` for that sword |
-| `"Loadout"` | An array like `{"IronSword", "Shield"}` |
-| `"Loadout.2"` | Just `"Shield"` |
+```lua
+-- Show which item was added to the loadout and where.
+ReplicationController.WatchLocalPlayerChanges("Loadout", function(change)
+    if change.action == "TableInsert" then
+        print(change.value, change.previousValueOrIndex)
+    end
+end)
+```
 
-### What exactly changed?
+If the server inserts `"IronSword"` into slot 2, this prints `IronSword 2`. I can update that slot without comparing the old and new loadouts.
 
-For an inventory, I often need to know which row to update. I use `WatchLocalPlayerChanges` on the collection. It gives me the initial contents, then reports changes inside it.
+For a dictionary, I use the same method and check for `Set` instead. If I watch `"OwnedItems"` and the server sets `"OwnedItems.IronSword"` to `true`, the callback gets the changed path in `change.changedPath` and the new value in `change.value`.
 
-- **Dictionary:** If the server sets `OwnedItems.IronSword` directly, I get the changed path and the new value, `true`. I can mark that one item as owned.
-- **Array:** If the server inserts a bow into `Loadout`, I get `TableInsert`, the array path, the bow, and its index. I can add one slot without comparing two inventories.
+Without these watchers, I’d have to get the starting data, handle updates, and make sure a menu opened later didn’t miss anything. Now I can add a new reward without writing any UI code.
 
-If the server replaces a whole table, the watcher reports that replacement. The [sword purchase](https://github.com/Thunderthigh7/ActionService) only needs two value watchers. Whether the shop spends coins or a quest awards them, the same balance label stays current.
+[HUD example](Client/HUDController/Core/Methods.lua) · [Data paths](Shared/DataPaths.lua) · [My portfolio](https://thunderblox.dev/)
 
-[See both HUD bindings](Client/HUDController/Core/Methods.lua) · [See the two data paths](Shared/DataPaths.lua)
-
-### About this sample
-
-This client example requires my private Roblox framework and a persistent `HUD` with `Coins` and `IronSword` text labels. Both watchers disconnect when the HUD is destroyed.
-
-[My portfolio](https://thunderblox.dev/)
+*This example uses the client controller from my private framework.*
