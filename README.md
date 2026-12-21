@@ -1,37 +1,63 @@
 # ReplicationService
 
-ReplicationService is part of my Roblox framework. I use it to keep things like coin counters, inventories, and shop menus up to date as the server changes a player’s data.
+I made ReplicationService for my Roblox framework to keep things like coin counters, inventories, and hotbars in sync with the server.
 
-**I give the client one path to watch and one function to run when it changes.** The path can point to anything in the player’s replicated data, from a single number to an array, a dictionary, or one item inside it.
-
-## Watch a value
+**On the client, I require one module, pick a path, and tell it what to do when the data changes.** I can watch a single number, a whole table, or one item inside it.
 
 ```lua
--- Show the current balance and keep it updated.
+local ReplicationController = require(game.ReplicatedStorage.Client.Controllers.Framework.ReplicationController.API)
+
 ReplicationController.WatchLocalPlayerValue("Coins", function(coins)
-    coinsLabel.Text = tostring(coins) .. " coins"
+	coinsLabel.Text = tostring(coins) .. " coins"
 end)
 ```
 
-If I open the shop with 150 coins, the label shows 150 as soon as the data is ready. If I [buy a sword](https://github.com/Thunderthigh7/ActionService) for 100, it shows 50. If a quest gives me 25, it shows 75. **That’s all the code the label needs.**
+The label gets the current balance as soon as the data is ready. Whether I [buy a sword](https://github.com/Thunderthigh7/ActionService) or finish a quest, the same listener keeps it updated.
 
-## Watch one slot inside a table
+## Show new items without flagging everything on login
+
+My inventory is a dictionary keyed by item ID. I want to show everything the player already owns, but only put a **New** badge on items they receive after that.
 
 ```lua
--- Keep the second slot up to date.
-ReplicationController.WatchLocalPlayerValue("Loadout.2", function(item)
-    slotLabel.Text = item or "Empty"
-end)
+ReplicationController.WatchLocalPlayerMap("Inventory", {
+	Initial = displayInventory,
+
+	Added = function(item, id)
+		createCard(item, id)
+		showNewBadge(id)
+	end,
+
+	Updated = updateCard,
+	Removed = removeCard,
+})
 ```
 
-If I remove the first item, the third item shifts into slot 2. The label updates automatically. I don’t have to figure out what moved or check whether an item was added or removed.
+If I upgrade one sword, `updateCard(item, id)` gets that sword and its ID. I don’t have to compare two inventories or rebuild every card to find the one that changed.
 
-For a dictionary, I can use the same method with `"OwnedItems.IronSword"` to watch just that sword’s ownership.
+## Keep a hotbar in order
 
-If I need to know **what changed anywhere in the loadout**, I use `WatchLocalPlayerChanges` on `"Loadout"`. An insertion tells me which item was added and at what index.
+For an array, I care about where the item goes. My callbacks get the item and its slot number.
 
-Without these watchers, I’d have to get the starting data, handle updates, and make sure a menu opened later didn’t miss anything. Now I can add a new reward without writing any UI code.
+```lua
+ReplicationController.WatchLocalPlayerArray("Loadout", {
+	Initial = displayHotbar,
+	Inserted = insertSlot,
+	Removed = removeSlot,
+	Updated = updateSlot,
+	Replaced = displayHotbar,
+})
+```
+
+If I remove the shield from slot 2, `removeSlot("Shield", 2)` runs once. My UI can shift the remaining slots over. If the server replaces the entire loadout, `displayHotbar` gets the new list.
+
+**Every callback is optional.** If I only want a pickup notification, this is all I need.
+
+```lua
+ReplicationController.WatchLocalPlayerMap("Inventory", {
+	Added = showPickupNotification,
+})
+```
 
 [HUD example](Client/HUDController/Core/Methods.lua) · [Data paths](Shared/DataPaths.lua) · [My portfolio](https://thunderblox.dev/)
 
-*This example uses the client controller from my private framework.*
+*These examples show how I use my private framework. The display functions belong to the game.*
